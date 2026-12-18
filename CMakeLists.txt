@@ -1,0 +1,50 @@
+cmake_minimum_required(VERSION 3.24)
+project(SuikLogger VERSION 1.0.0 LANGUAGES CXX)
+
+set(CMAKE_CXX_STANDARD 23)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
+
+option(SUIK_LOG_ENABLED "Enable game logic logger and tracing" ON)
+
+find_package(Boost REQUIRED)
+find_package(GTest REQUIRED)
+
+add_library(Suik SHARED
+    src/Logger.cpp
+)
+
+target_include_directories(Suik
+    PUBLIC
+        $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
+        $<INSTALL_INTERFACE:include>
+    PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/src
+)
+
+target_compile_definitions(Suik
+    PRIVATE SUIK_EXPORTS
+    PUBLIC $<$<BOOL:${SUIK_LOG_ENABLED}>:SUIK_LOG_ENABLED>
+)
+
+if(MSVC)
+    target_compile_options(Suik PRIVATE /W4 /permissive- /utf-8 /Zc:__cplusplus /WX)
+else()
+    target_compile_options(Suik PRIVATE -Wall -Wextra -Wpedantic -Werror -fvisibility=hidden)
+endif()
+
+target_link_libraries(Suik PRIVATE boost::boost)
+
+enable_testing()
+add_executable(SuikTests tests/test_logger.cpp)
+target_link_libraries(SuikTests PRIVATE Suik GTest::gtest_main)
+
+if(WIN32)
+    add_custom_command(TARGET SuikTests POST_BUILD
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different
+        $<TARGET_FILE:Suik>
+        $<TARGET_FILE_DIR:SuikTests>
+    )
+endif()
+
+add_test(NAME SuikUnitTests COMMAND SuikTests)
