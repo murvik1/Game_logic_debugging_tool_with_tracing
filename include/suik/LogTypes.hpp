@@ -47,11 +47,11 @@ struct alignas(64) LogRecord {
     LogLevel level{LogLevel::Info};
     char file[63]{};
     char function[64]{};
-    char message[128]{};
+    char message[112]{};
 };
 
 static_assert(std::is_trivially_copyable_v<LogRecord>, "LogRecord must be trivially copyable");
-static_assert(sizeof(LogRecord) % 64 == 0, "LogRecord size must align to 64-byte cache line");
+static_assert(sizeof(LogRecord) == 256, "LogRecord must be exactly 256 bytes without padding");
 static_assert(levelToString(LogLevel::Fatal) == "FATAL");
 
 }

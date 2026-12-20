@@ -1,6 +1,7 @@
 #pragma once
 
 #if defined(_WIN32) || defined(__CYGWIN__)
+    #pragma warning(disable: 4251)
     #ifdef SUIK_EXPORTS
         #define SUIK_API __declspec(dllexport)
     #else
