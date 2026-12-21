@@ -26,7 +26,7 @@ static_assert(suik::LockFreeElement<suik::LogRecord>);
 
 namespace {
 
-constexpr std::size_t kQueueCapacity = 8192;
+constexpr std::size_t kQueueCapacity = 16384;
 constexpr std::size_t kRingBufferCapacity = 1000;
 
 [[nodiscard]] std::uint64_t nowMicroseconds() noexcept {
