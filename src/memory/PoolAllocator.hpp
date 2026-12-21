@@ -1,7 +1,6 @@
 #pragma once
 
 #include <cstddef>
-#include <cstdint>
 #include <new>
 #include <vector>
 
@@ -12,19 +11,24 @@ class PoolAllocator {
 public:
     using value_type = T;
 
+    template <typename U>
+    struct rebind {
+        using other = PoolAllocator<U, BlockSize>;
+    };
+
     PoolAllocator() = default;
 
     template <typename U>
     PoolAllocator(const PoolAllocator<U, BlockSize>&) noexcept {}
+
+    PoolAllocator(const PoolAllocator&) noexcept {}
+    PoolAllocator& operator=(const PoolAllocator&) noexcept { return *this; }
 
     ~PoolAllocator() {
         for (void* chunk : chunks_) {
             ::operator delete(chunk, std::align_val_t{alignof(Slot)});
         }
     }
-
-    PoolAllocator(const PoolAllocator&) = delete;
-    PoolAllocator& operator=(const PoolAllocator&) = delete;
 
     [[nodiscard]] T* allocate(std::size_t n) {
         if (n != 1) {
@@ -47,6 +51,11 @@ public:
         auto* slot = reinterpret_cast<Slot*>(ptr);
         slot->next = free_list_;
         free_list_ = slot;
+    }
+
+    template <typename U, std::size_t OtherBlock>
+    bool operator==(const PoolAllocator<U, OtherBlock>&) const noexcept {
+        return true;
     }
 
 private:
