@@ -5,7 +5,12 @@ set(CMAKE_CXX_STANDARD 23)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
-option(SUIK_LOG_ENABLED "Enable game logic logger and tracing" ON)
+if(CMAKE_BUILD_TYPE STREQUAL "Release")
+    set(SUIK_LOG_DEFAULT OFF)
+else()
+    set(SUIK_LOG_DEFAULT ON)
+endif()
+option(SUIK_LOG_ENABLED "Enable game logic logger and tracing" ${SUIK_LOG_DEFAULT})
 
 find_package(Boost REQUIRED)
 find_package(GTest REQUIRED)
@@ -36,8 +41,9 @@ endif()
 target_link_libraries(Suik PRIVATE boost::boost)
 
 enable_testing()
-add_executable(SuikTests tests/test_logger.cpp)
-target_link_libraries(SuikTests PRIVATE Suik GTest::gtest_main)
+add_executable(SuikTests tests/test_logger.cpp
+    tests/test_containers.cpp)
+target_link_libraries(SuikTests PRIVATE Suik GTest::gtest_main boost::boost)
 
 if(WIN32)
     add_custom_command(TARGET SuikTests POST_BUILD
