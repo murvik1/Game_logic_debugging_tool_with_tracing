@@ -1,4 +1,5 @@
 #include "suik/Logger.hpp"
+#include "suik/Concepts.hpp"
 
 #include "containers/HashMap.h"
 #include "containers/Vector_T.h"
@@ -20,6 +21,8 @@
 #include <thread>
 
 namespace suik {
+
+static_assert(suik::LockFreeElement<suik::LogRecord>);
 
 namespace {
 
@@ -66,10 +69,10 @@ struct FileCloser {
     }
 };
 
-} // namespace
+} 
 
 struct Logger::Impl {
-    boost::lockfree::queue<LogRecord> queue{kQueueCapacity};
+    boost::lockfree::queue<LogRecord, boost::lockfree::capacity<kQueueCapacity>> queue;
     boost::circular_buffer<LogRecord> ring_buffer{kRingBufferCapacity};
     HashMap<std::uint32_t, std::string> thread_names;
 
@@ -225,7 +228,7 @@ void Logger::log(LogLevel level,
 }
 
 std::vector<LogRecord> Logger::getRecentLogs() const {
-    Vector<LogRecord> temp;
+    Vector<LogRecord, PoolAllocator<LogRecord>> temp;
     {
         std::lock_guard<std::mutex> lock(impl_->ring_mutex);
         temp.reserve(impl_->ring_buffer.size());
