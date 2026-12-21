@@ -1,90 +1,113 @@
 #pragma once
 #include <cstddef>
-#include <new>    
-#include <utility>   
-#include <stdexcept>  
-#include <concepts>
-#include <type_traits>
+#include <memory>
+#include <new>
+#include <stdexcept>
+#include <utility>
 #include "VectorIterator.h"
 
 namespace suik {
-template <typename T>
-class Vector{
+
+template <typename T, typename Alloc = std::allocator<T>>
+class Vector {
 public:
     using iterator = VectorIterator<T>;
     using const_iterator = VectorIterator<const T>;
-    using value_type=T;
+    using value_type = T;
+    using allocator_type = Alloc;
     using size_type = std::size_t;
     using reference = T&;
     using const_reference = const T&;
+
     Vector() = default;
-    ~Vector(){
+
+    ~Vector() {
         clear();
-        ::operator delete(data_);
-    }
-    void reserve(size_type new_cap){
-        if (new_cap<=capacity_){return;}
-        T* new_data = static_cast<T*>(::operator new(new_cap * sizeof(T)));
-        for(size_type i = 0; i < size_; i++){
-            new(new_data + i) T(std::move(data_[i]));
-            data_[i].~T();
+        if (data_ != nullptr) {
+            std::allocator_traits<Alloc>::deallocate(alloc_, data_, capacity_);
         }
-        ::operator delete(data_);
-        data_=new_data;
+    }
+
+    void reserve(size_type new_cap) {
+        if (new_cap <= capacity_) return;
+        T* new_data = std::allocator_traits<Alloc>::allocate(alloc_, new_cap);
+        for (size_type i = 0; i < size_; ++i) {
+            std::allocator_traits<Alloc>::construct(alloc_, new_data + i, std::move(data_[i]));
+            std::allocator_traits<Alloc>::destroy(alloc_, data_ + i);
+        }
+        if (data_ != nullptr) {
+            std::allocator_traits<Alloc>::deallocate(alloc_, data_, capacity_);
+        }
+        data_ = new_data;
         capacity_ = new_cap;
     }
-    void clear() {
-        for (size_type i = 0; i < size_; ++i)
-            data_[i].~T();
+
+    void clear() noexcept {
+        for (size_type i = 0; i < size_; ++i) {
+            std::allocator_traits<Alloc>::destroy(alloc_, data_ + i);
+        }
         size_ = 0;
     }
 
-    void push_back(const T& value) {
-    if (size_ == capacity_) {
-        T copy = value;
-        reserve(capacity_ + 2); 
-        new (data_ + size_) T(copy);
+    template <typename... Args>
+    reference emplace_back(Args&&... args) {
+        if (size_ == capacity_) {
+            reserve(capacity_ == 0 ? 4 : capacity_ * 2);
+        }
+        std::allocator_traits<Alloc>::construct(alloc_, data_ + size_, std::forward<Args>(args)...);
+        return data_[size_++];
     }
-    else{
-        new (data_ + size_) T(value);}
-    ++size_;
+
+    void push_back(const T& value) {
+        if (size_ == capacity_) {
+            T copy = value;
+            reserve(capacity_ == 0 ? 4 : capacity_ * 2);
+            std::allocator_traits<Alloc>::construct(alloc_, data_ + size_, std::move(copy));
+        } else {
+            std::allocator_traits<Alloc>::construct(alloc_, data_ + size_, value);
+        }
+        ++size_;
+    }
+
+    void push_back(T&& value) {
+        emplace_back(std::move(value));
     }
 
     T pop_back() {
-        if (size_ == 0)
-            throw std::out_of_range("pop_back on empty Vector");
-        size_--;
+        if (size_ == 0) throw std::out_of_range("pop_back on empty Vector");
+        --size_;
         T value = std::move(data_[size_]);
-        data_[size_].~T();
+        std::allocator_traits<Alloc>::destroy(alloc_, data_ + size_);
         return value;
     }
-    void resize(size_type new_size){
-        if (size_>new_size){
-            for(size_type i = new_size; i < size_; i++){
-                data_[i].~T();
+
+    void resize(size_type new_size) {
+        if (size_ > new_size) {
+            for (size_type i = new_size; i < size_; ++i) {
+                std::allocator_traits<Alloc>::destroy(alloc_, data_ + i);
+            }
+        } else if (new_size > size_) {
+            reserve(new_size);
+            for (size_type i = size_; i < new_size; ++i) {
+                std::allocator_traits<Alloc>::construct(alloc_, data_ + i);
             }
         }
-        else if (new_size>size_){
-            reserve(new_size);
-            for (size_type i = size_; i < new_size; ++i)
-                new (data_ + i) T();
-
-        }
-        size_=new_size;
+        size_ = new_size;
     }
-    size_type size() const {return size_;}
-    size_type capacity() const {return capacity_;}
-    bool empty() const {return size_ == 0;}
 
-    reference operator[](size_type i) {return data_[i];}
-    const_reference operator[](size_type i) const {return data_[i];}
+    size_type size() const noexcept { return size_; }
+    size_type capacity() const noexcept { return capacity_; }
+    bool empty() const noexcept { return size_ == 0; }
+
+    reference operator[](size_type i) noexcept { return data_[i]; }
+    const_reference operator[](size_type i) const noexcept { return data_[i]; }
 
     reference at(size_type i) {
-        if (i >= size_) {throw std::out_of_range("Vector::at: index out of range");}
+        if (i >= size_) throw std::out_of_range("Vector::at: index out of range");
         return data_[i];
     }
     const_reference at(size_type i) const {
-        if (i >= size_) {throw std::out_of_range("Vector::at: index out of range");}
+        if (i >= size_) throw std::out_of_range("Vector::at: index out of range");
         return data_[i];
     }
 
@@ -105,15 +128,17 @@ public:
         return data_[size_ - 1];
     }
 
-    Vector(const Vector& other){
+    Vector(const Vector& other) {
         reserve(other.size_);
-        for (size_type i = 0; i < other.size_; ++i)
-            new (data_ + i) T(other.data_[i]);
+        for (size_type i = 0; i < other.size_; ++i) {
+            std::allocator_traits<Alloc>::construct(alloc_, data_ + i, other.data_[i]);
+        }
         size_ = other.size_;
     }
 
-    Vector(Vector&& other)
-        : data_(other.data_), size_(other.size_), capacity_(other.capacity_) {
+    Vector(Vector&& other) noexcept
+        : data_(other.data_), size_(other.size_), capacity_(other.capacity_),
+          alloc_(std::move(other.alloc_)) {
         other.data_ = nullptr;
         other.size_ = 0;
         other.capacity_ = 0;
@@ -131,43 +156,36 @@ public:
         std::swap(data_, other.data_);
         std::swap(size_, other.size_);
         std::swap(capacity_, other.capacity_);
+        std::swap(alloc_, other.alloc_);
     }
 
     Vector& operator=(Vector&& other) noexcept {
         if (this != &other) {
             clear();
-            ::operator delete(data_);
+            if (data_ != nullptr) {
+                std::allocator_traits<Alloc>::deallocate(alloc_, data_, capacity_);
+            }
             data_ = other.data_;
             size_ = other.size_;
             capacity_ = other.capacity_;
+            alloc_ = std::move(other.alloc_);
             other.data_ = nullptr;
             other.size_ = 0;
             other.capacity_ = 0;
         }
         return *this;
     }
-    iterator begin(){
-        return iterator(data_);
-    }
-    iterator end(){
-        return iterator(data_ + size_);
-    }
-    const_iterator begin() const { 
-        return const_iterator(data_);
-    }
-    const_iterator end() const {
-        return const_iterator(data_ + size_);
-    }
+
+    iterator begin() noexcept { return iterator(data_); }
+    iterator end() noexcept { return iterator(data_ + size_); }
+    const_iterator begin() const noexcept { return const_iterator(data_); }
+    const_iterator end() const noexcept { return const_iterator(data_ + size_); }
+
 private:
     T* data_ = nullptr;
     size_type size_ = 0;
-    size_type capacity_ = 0; 
-
-
-
+    size_type capacity_ = 0;
+    [[no_unique_address]] Alloc alloc_{};
 };
+
 }
-
-
-
-
