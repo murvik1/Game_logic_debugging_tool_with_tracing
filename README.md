@@ -57,3 +57,23 @@ int main() {
     return 0;
 }
 ```
+## Демонстрационное приложение (`SuikGameDemo`)
+
+В проект включён многопоточный симулятор игрового цикла (`examples/game_demo.cpp`), эмулирующий работу потоков физики (`PhysicsThread`), рендера (`RenderThread`) и искусственного интеллекта (`AIThread`):
+
+```bash
+# Запуск демонстрации (после сборки с -DSUIK_LOG_ENABLED=ON)
+./build/Release/SuikGameDemo.exe
+```
+
+Пример вывода игровой консоли при обнаружении ошибки в кольцевом буфере:
+
+```text
+=== Suik Game Logic Debugger Demo ===
+
+[In-Game Console] Last critical error detected:
+  -> game_demo.cpp:22 (simulateRenderFrame): Texture streaming timeout on frame 8
+[In-Game Console] Total events stored in ring buffer: 74
+[In-Game Console] Dropped messages: 0
+Full trace log written to: demo_game_session.log
+```

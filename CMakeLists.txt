@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.24)
 project(SuikLogger VERSION 1.0.0 LANGUAGES CXX)
-
+set(CMAKE_CONFIGURATION_TYPES "Debug;Release" CACHE STRING "" FORCE)
 set(CMAKE_CXX_STANDARD 23)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
@@ -54,3 +54,15 @@ if(WIN32)
 endif()
 
 add_test(NAME SuikUnitTests COMMAND SuikTests)
+
+add_executable(SuikGameDemo examples/game_demo.cpp)
+target_link_libraries(SuikGameDemo PRIVATE Suik)
+
+if(WIN32)
+    add_custom_command(TARGET SuikGameDemo POST_BUILD
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different
+        $<TARGET_FILE:Suik>
+        $<TARGET_FILE_DIR:SuikGameDemo>
+    )
+endif()
+
