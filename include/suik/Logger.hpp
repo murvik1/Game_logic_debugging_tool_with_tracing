@@ -2,7 +2,7 @@
 
 #include "suik/Export.hpp"
 #include "suik/LogTypes.hpp"
-
+#include <variant>
 #include <chrono>
 #include <cstdint>
 #include <expected>
@@ -24,7 +24,7 @@ enum class LogError : std::uint8_t {
 class SUIK_API Logger {
 public:
     static Logger& instance() noexcept;
-
+    using DiagnosticResult = std::variant<std::monostate, LogRecord, std::uint64_t>;
     [[nodiscard]] std::expected<void, LogError> init(std::string_view file_path);
     void shutdown() noexcept;
 
@@ -37,6 +37,7 @@ public:
     [[nodiscard]] std::vector<LogRecord> getRecentLogs() const;
     [[nodiscard]] std::optional<LogRecord> getLastError() const;
     [[nodiscard]] std::uint64_t droppedCount() const noexcept;
+    [[nodiscard]] DiagnosticResult queryDiagnostics(bool only_errors = true) const;
 
 private:
     Logger();

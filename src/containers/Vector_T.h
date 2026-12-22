@@ -1,14 +1,17 @@
 #pragma once
+#include "suik/Concepts.hpp"
+#include "VectorIterator.h"
+
+#include <concepts>
 #include <cstddef>
 #include <memory>
 #include <new>
 #include <stdexcept>
 #include <utility>
-#include "VectorIterator.h"
 
 namespace suik {
 
-template <typename T, typename Alloc = std::allocator<T>>
+template <std::movable T, AllocatorType Alloc = std::allocator<T>>
 class Vector {
 public:
     using iterator = VectorIterator<T>;

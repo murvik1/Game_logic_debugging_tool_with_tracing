@@ -13,6 +13,16 @@ concept LockFreeElement = std::is_trivially_copyable_v<T> &&
                           std::is_trivially_destructible_v<T> &&
                           std::default_initializable<T>;
 
+template <typename T>
+concept PoolableElement = !std::is_void_v<T> && (sizeof(T) > 0);
+
+template <typename A>
+concept AllocatorType = requires(A a, typename A::value_type* ptr, std::size_t n) {
+    typename A::value_type;
+    { a.allocate(n) } -> std::same_as<typename A::value_type*>;
+    { a.deallocate(ptr, n) };
+};
+
 template <typename C>
 concept Container = requires(C c, const C cc) {
     typename C::value_type;

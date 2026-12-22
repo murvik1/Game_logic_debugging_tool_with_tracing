@@ -1,12 +1,15 @@
 #pragma once
 
+#include "suik/Concepts.hpp"
+
 #include <cstddef>
+#include <mutex>
 #include <new>
 #include <vector>
 
 namespace suik {
 
-template <typename T, std::size_t BlockSize = 1024>
+template <PoolableElement T, std::size_t BlockSize = 1024>
 class PoolAllocator {
 public:
     using value_type = T;
@@ -25,6 +28,7 @@ public:
     PoolAllocator& operator=(const PoolAllocator&) noexcept { return *this; }
 
     ~PoolAllocator() {
+        std::lock_guard<std::mutex> lock(pool_mutex_);
         for (void* chunk : chunks_) {
             ::operator delete(chunk, std::align_val_t{alignof(Slot)});
         }
@@ -34,6 +38,7 @@ public:
         if (n != 1) {
             return static_cast<T*>(::operator new(n * sizeof(T), std::align_val_t{alignof(T)}));
         }
+        std::lock_guard<std::mutex> lock(pool_mutex_);
         if (free_list_ == nullptr) {
             allocateBlock();
         }
@@ -48,6 +53,7 @@ public:
             ::operator delete(ptr, std::align_val_t{alignof(T)});
             return;
         }
+        std::lock_guard<std::mutex> lock(pool_mutex_);
         auto* slot = reinterpret_cast<Slot*>(ptr);
         slot->next = free_list_;
         free_list_ = slot;
@@ -76,6 +82,9 @@ private:
 
     Slot* free_list_{nullptr};
     std::vector<void*> chunks_;
+    mutable std::mutex pool_mutex_;
 };
 
-}
+static_assert(AllocatorType<PoolAllocator<int>>);
+
+} 

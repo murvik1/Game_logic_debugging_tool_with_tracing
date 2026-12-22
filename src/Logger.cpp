@@ -26,7 +26,7 @@ static_assert(suik::LockFreeElement<suik::LogRecord>);
 
 namespace {
 
-constexpr std::size_t kQueueCapacity = 16384;
+constexpr std::size_t kQueueCapacity = 8192;
 constexpr std::size_t kRingBufferCapacity = 1000;
 
 [[nodiscard]] std::uint64_t nowMicroseconds() noexcept {
@@ -162,6 +162,16 @@ Logger::Logger() : impl_(std::make_unique<Impl>()) {}
 Logger::~Logger() {
     shutdown();
 }
+Logger::DiagnosticResult Logger::queryDiagnostics(bool only_errors) const {
+    if (!only_errors) {
+        return droppedCount();
+    }
+    if (auto err = getLastError(); err.has_value()) {
+        return *err;
+    }
+    return std::monostate{};
+}
+
 
 std::expected<void, LogError> Logger::init(std::string_view file_path) {
     bool expected = false;
